@@ -50,13 +50,15 @@ node_loop(Left, Right, PayLoad, Recip, M, sender) ->
         {Left, {free, _, _, _}} ->
             io:format("~p sending ~w to ~p\n", [self(), PayLoad, Recip]),
             Right ! {self(), {busy, self(), Recip, PayLoad}},
-            %% Corrected the state argument
-            node_loop(Left, Right, PayLoad, Recip, M, sender);
+            %% Message sent: go back to forwarding (staying a sender made
+            %% this node send the same payload again every time round)
+            node_loop(Left, Right, M, repeater);
         {Left, {busy, Origin, Recip2, PayLoad2}} when Recip2 == self() ->
             io:format("~p got ~w from ~p\n", [self(), PayLoad2, Origin]),
             io:format("~p sending ~w to ~p\n", [self(), PayLoad, Recip]),
-            Right ! {self(), {busy, Origin, Recip, PayLoad}},
-            node_loop(Left, Right, PayLoad, Recip, M, sender);
+            %% Reuse the token for our own message; the origin is now us
+            Right ! {self(), {busy, self(), Recip, PayLoad}},
+            node_loop(Left, Right, M, repeater);
         %% Forward token
         {Left, Token} ->
             Right ! {self(), Token},

@@ -18,7 +18,7 @@ end1: atomic {
 }
 
 inline release(s, n) {
-   s++;
+   s = s + n;   // release n permits at once (this used to add only 1)
 }
 
 active [N] proctype P() {
@@ -39,20 +39,23 @@ active [N] proctype P() {
         fi;
         release(mutexE, 1);
 
-        // Barrier synchronization
+        // Barrier synchronization: the last thread to arrive released exactly
+        // B permits, and each thread takes one. (Taking one and handing it
+        // back left spare permits that let threads run ahead next cycle.)
         acquire(barrier);
-        release(barrier, 1);
 
         // Critical Section
         c[_pid] = c[_pid] + 1;
         printf("%d reached at cycle %d\n", _pid, c[_pid]);
 
-        // Assertion: No thread should get ahead of any other
+        // Assertion: No thread should get more than one cycle ahead of any
+        // other. (c[j] <= c[k] for every pair is too strict: it fails as soon
+        // as one thread passes the barrier before the others, which is fine.)
         atomic {
             for (j: 0.. N-1) {
                 for (k: 0.. N-1) {
                     if
-                    :: (j != k) -> assert(c[j] <= c[k]);
+                    :: (j != k) -> assert(c[j] <= c[k] + 1);
                     :: else -> skip
                     fi;
                 }
@@ -73,8 +76,7 @@ active [N] proctype P() {
         fi;
         release(mutexL, 1);
 
-        // Barrier2 synchronization
+        // Barrier2 synchronization (same pattern as the first barrier)
         acquire(barrier2);
-        release(barrier2, 1);
     }
 }

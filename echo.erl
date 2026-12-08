@@ -55,12 +55,13 @@ loop(noninitiator,NPIDs,0,undef,[]) ->
 %% - otherwise, wait for more messages (recursive call)  
 loop(noninitiator,NPIDs,Rec,Parent,Tree) ->  
     receive 
-    {From, _W} ->
+    {_From, W} ->
         if 
         length(NPIDs) == Rec+1 -> %got replies from all neighbors, send parent
-            [NPIDs!{Parent, parent_of, self() | W++Tree}];
+            %% (the old code sent to the list NPIDs and used W without binding it)
+            Parent!{self(), [{Parent, parent_of, self()} | W++Tree]};
         true ->             %wait for messages
-            loop(noninitiator, NPIDs, Rec, Parent, [W++Tree})
+            loop(noninitiator, NPIDs, Rec+1, Parent, W++Tree)
         end
     end;
 
@@ -71,20 +72,11 @@ loop(noninitiator,NPIDs,Rec,Parent,Tree) ->
 %% - otherwise, wait for more messages (recursive call)  
 loop(initiator,NPIDs,Rec,undef,Tree) ->  
     receive
-    {From, _W} ->
+    {_From, W} ->
         if 
         length(NPIDs) == Rec+1 -> 
             io:format("done ~w~n", [W++Tree]);
-        true -> %wait for messages
-            loop(noninitiator, NPIDs, Rec, From, [W++Tree])
+        true -> %wait for messages (stay the initiator, and count this reply)
+            loop(initiator, NPIDs, Rec+1, undef, W++Tree)
         end
-    end;
-        
-
-
-
-
-
-
-
-
+    end.

@@ -18,7 +18,7 @@ mk_barrier(N) ->
 %%L is a list of the PIDs of theose that have arrived
 
 coord(N, 0, L) ->
-    [{PID} ! {ok} || PID <- L],
+    [PID ! {ok} || PID <- L], % send to the PID itself, not to a tuple
     coord(N, N, []);
 coord(N, M, L) when M > 0 ->
     receive
