@@ -3,7 +3,7 @@
 -compile(nowarn_export_all).
 
 start(P, J) ->
-    S = spawn(?MODULE, server, [0, 0]),
+    S = spawn(?MODULE, server, [0, false]), % second argument is "is it late?"
     [spawn(?MODULE, patriots, [S]) || _ <- lists:seq(1, P)],
     [spawn(?MODULE, jets, [S]) || _ <- lists:seq(1, J)],
     spawn(?MODULE, timer, [S]).
@@ -14,7 +14,7 @@ timer(S) ->
 
 %Reference to PID of server
 patriots(S) ->
-    S ! (patriots).
+    S ! {patriots}.
 
 %Reference to PID of server
 jets(S) ->
@@ -36,7 +36,7 @@ flush_and_notify() ->
 %Counters for partiots available for justifying
 server(Delta, false) ->
     receive
-        {partiots} ->
+        {patriots} ->
             server(Delta + 1, false);
         {From, jets} when Delta > 1 ->
             From ! {ok},
@@ -44,13 +44,15 @@ server(Delta, false) ->
         {itGotLate} ->
             flush_and_notify(),
             server(Delta, true)
-    end.
-
-server1(_Delta, true) ->
+    end;
+%After it gets late, everyone may enter without restriction.
+%(This clause was named server1, so the call server(Delta, true) above
+%had nothing to match.)
+server(Delta, true) ->
     receive
         {patriots} ->
-            server1(_Delta, true);
+            server(Delta, true);
         {From, jets} ->
             From ! {ok},
-            server1(_Delta, true)
+            server(Delta, true)
     end.

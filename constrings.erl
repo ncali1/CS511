@@ -7,11 +7,12 @@ start() ->
 
 client(ServerPid) ->
     ServerPid ! {start, self()},
-    ServerPid ! {add, "h"},
-    ServerPid ! {add, "e"},
-    ServerPid ! {add, "l"},
-    ServerPid ! {add, "l"},
-    ServerPid ! {add, "o"},
+    % Each piece says which client it belongs to
+    ServerPid ! {add, self(), "h"},
+    ServerPid ! {add, self(), "e"},
+    ServerPid ! {add, self(), "l"},
+    ServerPid ! {add, self(), "l"},
+    ServerPid ! {add, self(), "o"},
     ServerPid ! {done, self()},
     receive
         {ServerPid, Str} ->
@@ -23,8 +24,9 @@ server(ActiveClients) ->
         {start, ClientPid} ->
             NewActiveClients = [{ClientPid, []} | ActiveClients],
             server(NewActiveClients);
-        {add, String} ->
-            NewActiveClients = add_string(ActiveClients, self(), String),
+        {add, ClientPid, String} ->
+            % (this used self(), the server's own pid, which matches no client)
+            NewActiveClients = add_string(ActiveClients, ClientPid, String),
             server(NewActiveClients);
         {done, ClientPid} ->
             {Result, NewActiveClients} = concat_strings(ActiveClients, ClientPid, []),
@@ -41,15 +43,17 @@ add_string(ActiveClients, ClientPid, String) ->
         ActiveClients
     ).
 
-concat_strings(ActiveClients, ClientPid, Result) ->
+concat_strings(ActiveClients, ClientPid, Init) ->
+    % Result must be a fresh variable: it used to be the (already bound)
+    % third argument, so the match below failed for any non-empty string
     {Result, NewActiveClients} = lists:foldl(
         fun
-            ({Pid, Acc}, {ResultAcc, NewClients}) when Pid == ClientPid ->
+            ({Pid, Acc}, {_ResultAcc, NewClients}) when Pid == ClientPid ->
                 {list_to_binary(lists:reverse(Acc)), NewClients};
             (Other, {ResultAcc, NewClients}) ->
                 {ResultAcc, [Other | NewClients]}
         end,
-        {"", []},
+        {Init, []},
         ActiveClients
     ),
     {Result, NewActiveClients}.

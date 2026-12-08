@@ -3,13 +3,13 @@
 -compile(nowarn_export_all).
 
 start(P, J) ->
-    S = spawn(?MODULE, server, [0, 0]),
+    S = spawn(?MODULE, server, [0]), % server/1 takes one argument
     [spawn(?MODULE, patriots, [S]) || _ <- lists:seq(1, P)],
     [spawn(?MODULE, jets, [S]) || _ <- lists:seq(1, J)].
 
 %Reference to PID of server
 patriots(S) ->
-    S ! (patriots).
+    S ! {patriots}. % a tuple, to match what the server receives
 
 %Reference to PID of server
 jets(S) ->
@@ -22,7 +22,7 @@ jets(S) ->
 %Counters for partiots available for justifying
 server(Delta) ->
     receive
-        {partiots} ->
+        {patriots} -> % was misspelled "partiots", so no patriot was ever counted
             server(Delta + 1);
         {From, jets} when Delta > 1 ->
             From ! {ok},
